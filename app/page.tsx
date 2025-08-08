@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
+import { useState, useEffect } from "react";
 
 // Define the shape of Surah data with TypeScript
 interface Surah {
@@ -13,9 +14,21 @@ interface Surah {
   arti: string;
 }
 
+// Definisikan struktur data untuk Bookmark
+interface Bookmark {
+  surahNumber: number;
+  surahName: string;
+  ayatNumber: number;
+}
+
 export default function HomePage() {
-  // React Query magic!
-  const { data, isLoading, isError } = useQuery<Surah[]>({
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+
+  const {
+    data: surahList,
+    isLoading,
+    isError,
+  } = useQuery<Surah[]>({
     queryKey: ["daftar-surah"], // Unique key for this data
     queryFn: async () => {
       // Function to fetch data
@@ -23,6 +36,34 @@ export default function HomePage() {
       return response.data.data;
     },
   });
+
+  // Ambil semua bookmark dari localStorage saat data surah dimuat
+  useEffect(() => {
+    if (surahList) {
+      const allBookmarks: Bookmark[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("surah-") && key?.endsWith("-bookmark")) {
+          const surahNumber = key.split("-")[1];
+          const ayatNumber = localStorage.getItem(key);
+
+          if (surahNumber && ayatNumber) {
+            const surah = surahList.find(
+              (s) => s.nomor === Number(surahNumber)
+            );
+            if (surah) {
+              allBookmarks.push({
+                surahNumber: Number(surahNumber),
+                surahName: surah.namaLatin,
+                ayatNumber: Number(ayatNumber),
+              });
+            }
+          }
+        }
+      }
+      setBookmarks(allBookmarks);
+    }
+  }, [surahList]);
 
   if (isLoading) {
     return (
@@ -35,7 +76,7 @@ export default function HomePage() {
     );
   }
 
-  if (isError) {
+  if (isError || !surahList) {
     return (
       <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
         <div className="text-center">
@@ -58,8 +99,48 @@ export default function HomePage() {
           </p>
         </div>
 
+        {/* --- */}
+
+        {/* Tampilan Bookmark di Halaman Utama */}
+        {bookmarks.length > 0 && (
+          <div className="mb-8 max-w-6xl mx-auto">
+            <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-6 w-6 text-yellow-400"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M17 3H7a2 2 0 00-2 2v16l7-3 7 3V5a2 2 0 00-2-2z" />
+              </svg>
+              Bookmark Tersimpan
+            </h2>
+            <div className="space-y-4">
+              {bookmarks.map((bookmark, index) => (
+                <div
+                  key={index}
+                  className="bg-yellow-900 text-yellow-200 p-4 rounded-lg flex items-center justify-between border border-yellow-700"
+                >
+                  <span className="font-medium">
+                    **Surah {bookmark.surahName}** • Ayat ke-
+                    {bookmark.ayatNumber}
+                  </span>
+                  <Link
+                    href={`/surah/${bookmark.surahNumber}`}
+                    className="px-4 py-2 bg-yellow-700 hover:bg-yellow-600 rounded-lg text-white font-semibold transition-colors"
+                  >
+                    Lanjutkan Bacaan
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* --- */}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-6xl mx-auto">
-          {data?.map((surah) => (
+          {surahList?.map((surah) => (
             <Link
               key={surah.nomor}
               href={`/surah/${surah.nomor}`}
